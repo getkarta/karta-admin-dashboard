@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -29,13 +30,11 @@ export class ClientUsersComponent implements OnInit, OnDestroy {
   pageSize = 25;
   readonly pageSizeOptions: number[] = [10, 25, 50, 100];
 
-  addDialogOpen = false;
-  addEmail = '';
-  addPassword = '';
-  passwordVisible = false;
-  addError = '';
-  addingUser = false;
+  inviteEmail = '';
+  inviteError = '';
+  invitingOwner = false;
 
+  @ViewChild('ownerInviteDialog') private ownerInviteDialog?: ElementRef<HTMLDialogElement>;
   private routeSub?: Subscription;
 
   constructor(
@@ -48,6 +47,7 @@ export class ClientUsersComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.routeSub = this.route.paramMap.subscribe(() => {
       const code = this.route.snapshot.paramMap.get('code')?.trim() ?? '';
+      this.ownerInviteDialog?.nativeElement.close();
       this.clientCode = code;
       const navState =
         typeof history !== 'undefined' ? (history.state as { clientName?: string } | null) : null;
@@ -131,26 +131,73 @@ export class ClientUsersComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/clients']);
   }
 
-  openAddDialog(): void {
-    this.addDialogOpen = true;
-    this.addError = '';
-    this.addEmail = '';
-    this.addPassword = '';
-    this.passwordVisible = false;
+  openInviteDialog(dialog: HTMLDialogElement): void {
+    this.inviteEmail = '';
+    this.inviteError = '';
     this.actionMessage = '';
+    dialog.showModal();
   }
 
-  closeAddDialog(): void {
-    this.addDialogOpen = false;
-    this.addEmail = '';
-    this.addPassword = '';
-    this.passwordVisible = false;
-    this.addError = '';
-    this.addingUser = false;
+  async submitOwnerInvite(dialog: HTMLDialogElement): Promise<void> {
+    if (this.invitingOwner) {
+      return;
+    }
+
+    const email = this.inviteEmail.trim();
+    const clientCode = this.clientCode;
+    const accessToken = localStorage.getItem('accessToken');
+    if (!email) {
+      this.inviteError = 'Email is required.';
+      return;
+    }
+    if (!clientCode) {
+      this.inviteError = 'Missing client code.';
+      return;
+    }
+    if (!accessToken) {
+      this.inviteError = 'Session expired. Please log in again.';
+      return;
+    }
+
+    this.invitingOwner = true;
+    this.inviteError = '';
+    try {
+      const { emailSent } = await this.api.inviteClientOwner(clientCode, email, accessToken);
+      dialog.close();
+      if (clientCode === this.clientCode) {
+        this.actionMessage = emailSent
+          ? 'Owner invitation sent.'
+          : 'Owner invitation created, but the email could not be sent.';
+      }
+    } catch (error) {
+      this.inviteError = this.ownerInviteError(error);
+    } finally {
+      this.invitingOwner = false;
+      this.cdr.markForCheck();
+    }
   }
 
-  togglePasswordVisible(): void {
-    this.passwordVisible = !this.passwordVisible;
+  private ownerInviteError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error;
+      switch (body?.code ?? body?.error ?? body?.message ?? body) {
+        case 'email_required':
+          return 'Email is required.';
+        case 'invalid_email':
+          return 'Email is invalid.';
+      }
+      switch (error.status) {
+        case 401:
+          return 'Session expired. Please log in again.';
+        case 403:
+          return 'Karta staff access is turned off for this client.';
+        case 404:
+          return 'Client not found.';
+        case 409:
+          return 'This user is already a member of this client.';
+      }
+    }
+    return 'Unable to invite an owner right now.';
   }
 
   private clampPageIndex(): void {
@@ -190,57 +237,6 @@ export class ClientUsersComponent implements OnInit, OnDestroy {
     } finally {
       this.loading = false;
       this.clampPageIndex();
-      this.cdr.markForCheck();
-    }
-  }
-
-  async submitAddUser(): Promise<void> {
-    const email = this.addEmail.trim();
-    const password = this.addPassword;
-    if (!email || !password.trim()) {
-      this.addError = 'Email and password are required.';
-      return;
-    }
-    if (password.trim().length < 6) {
-      this.addError = 'Password must be at least 6 characters long.';
-      return;
-    }
-
-    const clientCode = (this.clientCode ?? '').trim();
-    if (!clientCode) {
-      this.addError = 'Missing client code.';
-      return;
-    }
-
-    this.addingUser = true;
-    this.addError = '';
-
-    try {
-      const accessToken = localStorage.getItem('accessToken');
-      if (!accessToken) {
-        this.addError = 'Session expired. Please log in again.';
-        return;
-      }
-
-      await this.api.createUser(
-        {
-          email,
-          password: password.trim(),
-          clientCode
-        },
-        accessToken
-      );
-
-      this.closeAddDialog();
-      this.actionMessage = 'User added successfully.';
-      await this.loadUsers();
-    } catch (error) {
-      console.error(error);
-      this.addError =
-        (error as { error?: { message?: string } })?.error?.message ??
-        'Unable to add user right now.';
-    } finally {
-      this.addingUser = false;
       this.cdr.markForCheck();
     }
   }
