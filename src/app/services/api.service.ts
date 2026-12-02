@@ -219,6 +219,19 @@ export class ApiService {
     );
   }
 
+  inviteClientOwner(
+    clientCode: string,
+    email: string,
+    accessToken: string
+  ): Promise<{ message: string; emailSent: boolean }> {
+    const url = `${this.apiBase}/clients/${encodeURIComponent(clientCode)}/invites`;
+    return firstValueFrom(
+      this.http.post<{ message: string; emailSent: boolean }>(url, { email }, {
+        headers: this.jsonAuthHeaders(accessToken)
+      })
+    );
+  }
+
   /** POST …/users */
   createUser(
     payload: { email: string; password: string; clientCode: string },
