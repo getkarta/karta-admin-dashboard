@@ -260,17 +260,6 @@
   text-decoration: underline;
 }
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1100;
-  padding: 20px;
-}
-
 .modal-box {
   background: $color-white;
   border-radius: 12px;
@@ -281,8 +270,13 @@
   overflow: hidden;
 }
 
-.modal-box--user-add {
-  max-width: 440px;
+.owner-invite-dialog {
+  width: calc(100% - 40px);
+  border: 0;
+
+  &::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+  }
 }
 
 .modal-header {
@@ -305,27 +299,6 @@
   font-weight: 600;
   line-height: 1.3;
   color: $color-primary;
-}
-
-.modal-close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin: 0;
-  padding: 0;
-  background: none;
-  border: none;
-  font-size: 22px;
-  line-height: 1;
-  color: $color-muted;
-  cursor: pointer;
-
-  &:hover {
-    color: $color-primary;
-  }
 }
 
 .modal-body {
@@ -372,40 +345,6 @@
     border-radius: 8px;
     font-size: 14px;
     box-sizing: border-box;
-  }
-
-  .users-preview-password__wrap {
-    position: relative;
-    display: block;
-    width: 100%;
-  }
-
-  .users-preview-password__input {
-    padding-right: 44px;
-  }
-
-  .users-preview-password__toggle {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: $color-muted;
-    cursor: pointer;
-
-    &:hover {
-      color: $color-primary;
-      background: rgba(0, 0, 0, 0.04);
-    }
   }
 
   .message {
